@@ -78,16 +78,19 @@ def fatigue_curve(peak_kg, duration_s=32): #힘을 얼마나 오래 유지할 �
 
 
 
-def make_lines(hand, test, duration_s):
-    """Pick a curve for this hand. Each trial is a little different."""
+def make_lines(hand, test, duration_s, kind=None):
+    """Pick a curve for this hand. Each trial is a little different.
+    kind=None: "good" most of the time and a random fault FAKE_BAD_RATE of the time.
+    Before 2026-11-28 the fault was chosen but a clean curve was always returned (report GC-TR-002, open issue)."""
     peak = FAKE_PEAKS[hand] * random.uniform(0.93, 1.0) #multiply random number between 0.93 -1.00
     if test == "fatigue":
         return fatigue_curve(peak, duration_s)
-    kind = "good"
-    if random.random() < FAKE_BAD_RATE:
-        kind = random.choice(TRIAL_KINDS[1:]) #[1:] = 1번째부터 끝까지 잘라내기 --> "good"을 뺀 ["false_start", "slip", "submaximal"]이야
-        #random.choice = pick anything from the list 
-    return max_grip_curve(peak, duration_s)
+    if kind is None:
+        kind = "good"
+        if random.random() < FAKE_BAD_RATE:
+            kind = random.choice(TRIAL_KINDS[1:]) #[1:] = 1번째부터 끝까지 잘라내기 --> "good"을 뺀 ["false_start", "slip", "submaximal"]이야
+            #random.choice = pick anything from the list
+    return generate_curve(peak, kind, duration_s)
 
 def lines_to_readings(lines):
     """Turn "time,force" text lines into a list of dictionaries."""

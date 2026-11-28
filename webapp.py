@@ -155,7 +155,7 @@ def no_session():
     return jsonify({"error": "This test has expired. Please start again."}), 404
 
 
-def _score_trial(step, readings, skipped):
+def _score_trial(step, readings, skipped, best_kg=None):
     """Check, filter and score one recorded trial. Returns ('done', summary, record) or ('failed', message, None)."""
     if not readings:
         hint = f" First non-data line: {skipped[0]!r}" if skipped else ""
@@ -172,11 +172,11 @@ def _score_trial(step, readings, skipped):
         return "failed", {"message": str(e)}, None
 
     smooth = filters.filter_readings(readings)
-    m = metrics.trial_metrics(smooth)
+    m = metrics.trial_metrics(smooth, raw=readings)
     result = {"hand": step["hand"], "trial": step["trial"], "test": step["test"],
               "readings": readings, "smooth": smooth, "metrics": m}
     if step["test"] == "max":
-        result["quality"] = quality.check_trial(smooth)["label"]
+        result["quality"] = quality.check_trial(smooth, best_kg)["label"]
     else:
         m["fatigue_index_pct"] = metrics.fatigue_index_pct(smooth)
 
@@ -194,7 +194,10 @@ def analyse(state, index, readings, skipped):
     """Check, filter and score one recorded trial. Returns ("done", results) or ("failed", message).
     Shared by the live stream (server reads the device or the simulator) and browser uploads."""
     step = state["plan"][index]
-    status, payload, result = _score_trial(step, readings, skipped)
+    # Best earlier peak of the same hand, so the quality check judges effort relative to this person.
+    earlier = [r["metrics"]["peak_kg"] for i, r in state["results"].items()
+               if i != index and r["hand"] == step["hand"] and r["test"] == "max"]
+    status, payload, result = _score_trial(step, readings, skipped, max(earlier) if earlier else None)
     if result is not None:
         state["results"][index] = result      # repeating a trial simply replaces it
     return status, payload
@@ -429,8 +432,11 @@ def analyse_stateless():
             or not all(isinstance(x, str) and len(x) <= 120 for x in lines)):
         return jsonify({"error": "The recording could not be read."}), 400
 
+    best_kg = body.get("best_kg")
+    if not isinstance(best_kg, (int, float)) or isinstance(best_kg, bool) or not 0 < best_kg < 200:
+        best_kg = None   # optional: best earlier peak of this hand, sent by the browser
     readings, skipped = lines_to_readings(lines)
-    event, payload, record = _score_trial({"hand": hand, "trial": trial_num, "test": test}, readings, skipped)
+    event, payload, record = _score_trial({"hand": hand, "trial": trial_num, "test": test}, readings, skipped, best_kg)
     if event == "failed":
         return jsonify({"error": payload["message"]}), 400
     return jsonify({
