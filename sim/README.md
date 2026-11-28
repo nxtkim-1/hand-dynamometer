@@ -138,3 +138,36 @@ Saved model (12000 trials, features ['baseline_frac', 'rise_time_ms', 'dip_frac'
 The previous model (absolute peak_kg, trained on 20-50 kg curves) scored macro-F1 0.978 at 10 samples/s on 1,000 new
 simulated people. The new model scores 0.991 and, because every feature is a ratio, cannot be changed by a
 calibration error. Simulated faults only: a confusion matrix on labelled device trials is still needed.
+
+## 5. Larger runs (2026-11-28)
+
+Same scripts with `--n 10000`; the results match the 2,000-run tables, so the conclusions are stable.
+
+```
+[SIMULATION] RFD error, % of true value, 10000 trials per cell
+ Hz noise kg | current bias   rmse | adaptive bias   rmse
+ 50    0.002 |        -3.88   5.47 |         -0.86   2.43
+ 50     0.05 |        -3.84   5.45 |         -0.86   2.46
+ 50     0.15 |        -3.71   5.44 |         -0.93   2.78
+ 50      0.3 |        -3.87   8.16 |         -1.86   7.53
+ 50      0.5 |        -7.12  20.84 |         -5.96  20.94
+ 80    0.002 |        -0.87   2.77 |          0.32   1.74
+ 80     0.05 |        -0.82   2.77 |          0.29   1.77
+ 80     0.15 |        -0.73   2.83 |          0.18   2.00
+ 80      0.3 |        -0.85   5.92 |         -0.30   5.81
+ 80      0.5 |        -3.31  17.33 |         -3.14  17.53
+
+[PREDICTION from simulation] 10000 virtual VT-10 sessions per row. Not a measurement.
+
+scenario                                       drift/s | C3 pass |check err| 95% counts/kg err 95%  R2 median | C4 pass
+datasheet cell, plates weighed                    0.00 |  100.0%          0.021%            0.020%   1.000000 |  100.0%
+datasheet cell, plates weighed                    0.25 |  100.0%          0.027%            0.021%   1.000000 |  100.0%
+datasheet cell, plates weighed                    0.50 |  100.0%          0.034%            0.022%   1.000000 |  100.0%
+datasheet cell, plates weighed                    0.75 |  100.0%          0.040%            0.021%   1.000000 |    0.1%
+datasheet cell, plates weighed                    1.00 |  100.0%          0.047%            0.022%   1.000000 |    0.0%
+frame adds up to 0.5% FS, plates weighed          0.00 |  100.0%          0.311%            0.337%   0.999989 |  100.0%
+datasheet cell, nominal plates (not weighed)      0.00 |   62.2%          4.444%            2.293%   0.999807 |  100.0%
+frame adds up to 0.5% FS, nominal plates          0.00 |   63.3%          4.390%            2.336%   0.999790 |  100.0%
+
+C1 (within 30 % of datasheet) and C2 (range >= 30 kg) pass by construction in every scenario; C5 and C6 need the real frame.
+```
