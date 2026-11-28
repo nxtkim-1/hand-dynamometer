@@ -82,11 +82,11 @@ Grip strength is a validated clinical measure and a diagnostic criterion for sar
 - **Complete data retention.** Every session is saved under a unique timestamp as a raw force-time file, a per-trial summary file, and a centile plot, so that new metrics can later be computed from existing recordings without repeating the test.
 - **Hardware-independent development.** A single setting (`USE_FAKE`) switches between the Arduino and a realistic simulated signal, which allows the entire application to be run and tested without the device.
 - **Live HTML report.** A browser page opens after the first trial and refreshes as each recording finishes, showing peak force, trial-to-trial coefficient of variation, force-time curves, and the normative comparison.
-- **Signal filtering.** Metrics are computed on curves smoothed with a zero-phase, 4th-order Butterworth low-pass filter (10 Hz), while the raw signal is saved unchanged. In a Monte Carlo comparison of 300 simulated trials, this filter reduced the spread of RFD error with little bias, whereas a 5-point moving average introduced a consistent overestimate.
+- **Signal filtering and RFD.** Peak force is read from a zero-phase, 4th-order Butterworth low-pass filter (10 Hz); the raw signal is saved unchanged. RFD uses the raw signal with the onset interpolated between samples whenever the rest signal is quiet (onset threshold at least 6 x the rest noise), and the filtered curve otherwise. In 2,000 simulated trials per condition (`sim/rfd_mc.py`, truth from the noise-free curve at 1,000 samples/s), this cut the RFD error (RMSE) at device-like noise from 5.4 % to 2.5 % at 50 samples/s and from 2.8 % to 1.8 % at 80 samples/s, and matched the filtered RFD at high noise. The previous method started the RFD window at the first sample above 5 % of peak, up to one sample late, which biased RFD low by about 4 % at 50 samples/s. Simulation only: raw and filtered RFD still have to be compared on device recordings.
 - **Session history.** `history.py` uses pandas to combine every saved session into a dashboard of best peak force, coefficient of variation, and fatigue index over time.
-- **Automatic trial-quality check.** Each maximal trial is classified as good, false start, slip, or submaximal effort from five shape features, and the operator is warned immediately so that the trial can be repeated. A Random Forest trained on 2,000 synthetic curves reached 99% test accuracy, compared with 92% for hand-tuned rules. Because the training data are simulated, this result demonstrates the pipeline rather than accuracy on real users.
+- **Automatic trial-quality check.** Each maximal trial is classified as good, false start, slip, or submaximal effort from five shape features, and the operator is warned immediately so that the trial can be repeated. The Random Forest sees each peak as a fraction of the same hand's best earlier peak instead of absolute kilograms, so a weak person's full effort is not mistaken for low effort and a calibration error cannot change the label. On simulated sessions from 1,000 people (peak 10-60 kg, 3 trials per hand, split by person, 5 splits) it reached a macro-F1 of 0.991 +/- 0.003 at 10 samples/s and 0.995 at 50 samples/s, against 0.918 for the hand-tuned rules (`python train_quality.py`). Because the training data are simulated, this shows the model separates the simulator's shapes, not real faults.
 - **Hardware safeguards.** The app accepts both the simulator's two-column format and the firmware's four-column format, measures the real sample rate of every recording, adapts the filter to it, reports RFD as n/a when sampling is too slow to estimate it, and stops with a clear message if the firmware has not been calibrated.
-- **Automated tests.** A pytest suite (34 tests) checks the metrics against curves with known answers, verifies that filtering does not shift the signal in time, and runs the full protocol end to end, in the terminal app and in the web app, with simulated data and with a simulated Arduino that speaks the real firmware format.
+- **Automated tests.** A pytest suite (102 tests) checks the metrics against curves with known answers, verifies that filtering does not shift the signal in time, and runs the full protocol end to end, in the terminal app and in the web app, with simulated data and with a simulated Arduino that speaks the real firmware format.
 
 ### Example output
 ![Grip strength plotted on Dodds et al. (2014) centile curves](images/centile_plot.png)
@@ -160,6 +160,9 @@ python -m pytest
 | `python metrics.py` | Computes all metrics on simulated curves as a quick self-check |
 | `python grip_compare.py` | Prints normative reports for four example cases |
 | `python filters.py` | Compares raw, moving-average and Butterworth RFD over 300 simulated trials |
+| `python sim/filter_mc.py` | Raw vs Butterworth vs moving average at 10/50/80 samples/s and three noise levels (2,000 trials each) |
+| `python sim/rfd_mc.py` | Previous RFD vs the adaptive RFD (2,000 trials per condition) |
+| `python sim/calibration_mc.py` | Digital twin of the VT-10 calibration: predicted pass rates for C3 and C4 (prediction, not a measurement) |
 | `python history.py` | Builds a dashboard of all saved sessions |
 | `python quality.py` | Shows the rule-based quality check on one curve of each fault type |
 | `python train_quality.py` | Trains and evaluates the trial-quality classifier |
@@ -263,7 +266,7 @@ Results will be added to this section once the hardware is complete.
 - All results shown in this repository were produced with **simulated data**. They demonstrate that the analysis pipeline works, not that the device is accurate.
 - The normative data come from British cohorts and may not represent other populations.
 - The comparison uses the nearest age band rather than interpolating between bands.
-- The trial-quality model was trained only on simulated curves sampled at 50 Hz; it has not yet been tested on real fault trials.
+- The trial-quality model was trained only on simulated curves (10 and 50 samples/s); it has not yet been tested on real fault trials.
 - The estimated percentile assumes that grip strength is normally distributed within each age band, which is an approximation.
 - Any future validation will involve a small number of participants (the authors), so it will indicate feasibility rather than establish clinical accuracy.
 

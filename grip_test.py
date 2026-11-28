@@ -239,8 +239,9 @@ def run_protocol(ser, stamp, user):
             readings = record(ser, ax, hand, f"{hand} hand - {trial}", "max", TRIAL_SECONDS)
             warned = check_recording(readings, warned)
             smooth = filters.filter_readings(readings)
-            m = metrics.trial_metrics(smooth)
-            q = quality.check_trial(smooth)
+            m = metrics.trial_metrics(smooth, raw=readings)
+            earlier = [t["metrics"]["peak_kg"] for t in trials if t["hand"] == hand and t["test"] == "max"]
+            q = quality.check_trial(smooth, max(earlier) if earlier else None)
             print(f"Relax. Peak: {m['peak_kg']:.1f} kg")
             if q["label"] != "good":
                 print(f"  Warning: possible {q['label']} - consider repeating this trial.")

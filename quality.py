@@ -13,6 +13,9 @@ import metrics
 
 MODEL_PATH = Path(__file__).parent / "models" / "quality_model.joblib"
 FEATURE_NAMES = ["baseline_frac", "rise_time_ms", "dip_frac", "hold_cv", "peak_kg"]
+# The Random Forest does not see absolute peak_kg: with it, a weak person's full effort looked "submaximal"
+# (report GC-TR-002, 9.3). It sees peak_rel instead: this trial's peak / the best peak of the same hand so far.
+ML_FEATURES = ["baseline_frac", "rise_time_ms", "dip_frac", "hold_cv", "peak_rel"]
 
 _model = None  
 
@@ -56,21 +59,28 @@ def rule_check(features):
         return "submaximal"
     return "good"
 
-def ml_check(features):
+def with_relative_peak(features, best_kg=None):
+    """Add peak_rel = peak / best peak of this hand so far (1.0 for the first trial)."""
+    peak = features["peak_kg"]
+    best = max(best_kg or 0.0, peak)
+    return {**features, "peak_rel": peak / best if best > 0 else 0.0}
+
+def ml_check(features, best_kg=None):
     global _model
     if _model is None:
         import joblib
         _model = joblib.load(MODEL_PATH)
     import pandas as pd
-    row = pd.DataFrame([features])[FEATURE_NAMES]
+    row = pd.DataFrame([with_relative_peak(features, best_kg)])[ML_FEATURES]
     return _model.predict(row)[0]
 
-def check_trial(readings):
-    """Use the trained model if it exists, otherwise the rules."""
+def check_trial(readings, best_kg=None):
+    """Use the trained model if it exists, otherwise the rules.
+    best_kg: best peak of the same hand in earlier trials of this session (None for the first trial)."""
     features = extract_features(readings)
     if MODEL_PATH.exists():
         try:
-            return {"label": ml_check(features), "method": "ml", "features": features}
+            return {"label": ml_check(features, best_kg), "method": "ml", "features": features}
         except Exception:
             # e.g. the model was saved by a different scikit-learn version on another computer:
             # fall back to the rules instead of stopping the test

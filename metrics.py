@@ -68,12 +68,58 @@ def asymmetry(left_kg, right_kg):
     weaker_pct = abs(left_kg - right_kg) / max(left_kg, right_kg) * 100 #absolute sign
     return ratio, weaker_pct
 
-def trial_metrics(readings): # readings = 악력 측정 데이터
-    """All single-trial metrics in one dictionary."""
+def onset_ms_interpolated(readings, fraction=0.05):
+    """Time the force crossed 5 % of peak, interpolated between the two samples either side.
+    find_onset returns the first sample AFTER the crossing, which starts the RFD window up to one sample late,
+    where the curve is already flattening: at 50 Hz that biased RFD by about -4 to -6 % (sim/rfd_mc.py)."""
+    threshold = find_peak(readings)["force_kg"] * fraction
+    for i, r in enumerate(readings):
+        if r["force_kg"] >= threshold:
+            if i == 0:
+                return r["time_ms"]
+            p = readings[i - 1]
+            rise = r["force_kg"] - p["force_kg"]
+            share = (threshold - p["force_kg"]) / rise if rise > 0 else 1.0
+            return p["time_ms"] + (r["time_ms"] - p["time_ms"]) * share
+    return readings[0]["time_ms"]
+
+
+def rest_noise_kg(readings, rest_ms=300):
+    """Standard deviation of the first 300 ms (before the squeeze)."""
+    t0 = readings[0]["time_ms"]
+    rest = [r["force_kg"] for r in readings if r["time_ms"] - t0 <= rest_ms]
+    if len(rest) < 3:
+        return float("inf")
+    m = sum(rest) / len(rest)
+    return (sum((x - m) ** 2 for x in rest) / len(rest)) ** 0.5
+
+
+QUIET_FACTOR = 6   # raw RFD is used only if the onset threshold is at least 6 x the rest noise
+
+
+def rfd_adaptive(raw, smooth, window_ms=200):
+    """RFD from the raw signal with an interpolated onset when the signal is quiet; otherwise the filtered RFD.
+    In 2,000 simulated trials per cell (sim/rfd_mc.py) this cut RFD error (RMSE, % of true)
+    from 2.8 to 1.8 % at 80 Hz and from 5.4 to 2.5 % at 50 Hz at device-like noise, and matched the
+    filtered RFD at high noise, where noise can trip the onset early."""
+    if find_peak(smooth)["force_kg"] * 0.05 < QUIET_FACTOR * rest_noise_kg(raw):
+        return rfd_n_per_s(smooth, window_ms)
+    onset = onset_ms_interpolated(raw)
+    xs = [r["time_ms"] / 1000 for r in raw if onset <= r["time_ms"] <= onset + window_ms]
+    ys = [r["force_kg"] * G for r in raw if onset <= r["time_ms"] <= onset + window_ms]
+    if len(xs) < MIN_RFD_POINTS:
+        return None
+    return fit_line(xs, ys)[0]
+
+
+def trial_metrics(readings, raw=None): # readings = 악력 측정 데이터
+    """All single-trial metrics in one dictionary.
+    readings: the filtered curve. raw (optional): the unfiltered curve, used for RFD (see rfd_adaptive).
+    Without raw the result is unchanged from before, which the website's TypeScript port still matches."""
     return{
         "peak_kg": find_peak(readings)["force_kg"],
         "time_to_peak_ms": time_to_peak_ms(readings),
-        "rfd_n_per_s": rfd_n_per_s(readings),
+        "rfd_n_per_s": rfd_n_per_s(readings) if raw is None else rfd_adaptive(raw, readings),
     }
 
 
