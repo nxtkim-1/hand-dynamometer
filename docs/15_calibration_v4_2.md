@@ -61,7 +61,7 @@ what happened; do not continue with a damaged part.
 
 ## 5. Calibration runs
 
-Use the plate plan in `docs/HANDOFF.md` (0 → 72.5 lb in 10 steps, up then down, three runs; skip the top
+Use the plate plan in `data/calibration_points_template_lb.csv` (0 → 72.5 lb in 10 steps, up then down, three runs; skip the top
 step if the hanger pushes the total over 75 lb). Weigh every plate and the hanger first, and use the
 **weighed** values. Fill `data/calibration_points.csv` (copy `data/calibration_points_template_lb.csv`).
 

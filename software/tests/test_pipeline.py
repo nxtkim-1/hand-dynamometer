@@ -13,7 +13,7 @@ import pipeline as P
 from synthetic_cell import CellModel, staircase
 
 SOFTWARE = Path(__file__).resolve().parent.parent
-# the G3 plate plan from docs/HANDOFF.md, in kg (lb x 0.45359237); top step 72.5 lb = 32.9 kg < 34 kg limit
+# the G3 plate plan from data/calibration_points_template_lb.csv, in kg (lb x 0.45359237); top step 72.5 lb = 32.9 kg < 34 kg limit
 PLAN_KG = [x * 0.45359237 for x in (0, 5, 10, 17.5, 25, 35, 45, 55, 65, 72.5)]
 
 
