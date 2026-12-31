@@ -42,9 +42,3 @@ A squeeze bends the CZL601 load cell. The HX711 amplifies it, the Nano's firmwar
 - Choice: [webapp.py](../webapp.py) reuses [grip_test.py](../grip_test.py)'s protocol, metrics, filtering, quality check, saving and report; only interaction changes (its own module docstring states this). The live graph is Server-Sent Events; Web Serial uploads land on the same analysis path. The demo mode (`GRIPCHECK_DEMO=1`, also forced on stateless hosts) simulates every squeeze, keeps each visitor's session separate, and disables the "newest report" page so strangers' results are never shown.
 - Evidence: the pytest suite runs the protocol end to end in both the terminal and web apps.
 - Limits: all pipeline results so far are on simulated signals; agreement with a clinical Jamar device (Bland-Altman plan in the README) is future work.
-
-## Interview questions this doc should let the owner answer
-
-- Why does RFD become n/a at 10 Hz, and what in the code enforces it?
-- Two visitors open the demo at once; what keeps their trials apart?
-- A calibration saved on v3 moves to a v4.2 frame; what breaks and where is it fixed?
