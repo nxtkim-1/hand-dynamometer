@@ -15,7 +15,7 @@ Written as teaching material on 2026-10-16.
 
 1. Read the step's comments, then **type it yourself** into `firmware/my_firmware/my_firmware.ino`. Don't paste.
 2. Upload, check, do the "Try" line at the top.
-3. When it works, commit it that day: `my firmware step N: ...` (table in `docs/07_github_guide.md`).
+3. When it works, commit it that day: `my firmware step N: ...`.
 4. If it breaks and you fix it, commit the fix too, with what was wrong.
 
 One step a day is a good pace. Four days of real commits is the version history worth showing.
